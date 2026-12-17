@@ -1,0 +1,26 @@
+#!/sbin/openrc-run
+# Sendspin-плеер: multiroom-клиент Music Assistant. Вывод — sink master
+# через PulseAudio (output = pulse в /etc/sendspin-cli.conf). Без
+# supervisor=supervise-daemon — единообразно с marusia-d/mpd/upmpdcli.
+name="Sendspin audio player"
+description="Headless Sendspin multi-room audio player"
+
+: ${command_user:="sendspin-cli:sendspin-cli"}
+
+command=/usr/bin/sendspin-cli
+command_args="--state-dir /var/lib/sendspin-cli --control-socket /run/sendspin-cli/control.sock"
+command_background="yes"
+pidfile="/run/sendspin-cli.pid"
+start_stop_daemon_args="--make-pidfile"
+
+depend() {
+	need localmount
+	after pulseaudio avahi-daemon net-wait
+}
+
+start_pre() {
+	checkpath --directory --quiet \
+		--owner "${command_user%:*}" --mode 0755 /run/sendspin-cli
+	checkpath --directory --quiet \
+		--owner "${command_user%:*}" --mode 0755 /var/lib/sendspin-cli
+}

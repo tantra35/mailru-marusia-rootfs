@@ -1,0 +1,50 @@
+# Sendspin CLI: headless multiroom-плеер (клиент Music Assistant).
+# Сборка из исходников: апстрим не выпускает musl-пакетов (готовые .deb
+# линкуются против GLIBC_2.38), FetchContent тянет зависимости git'ом
+# (sendspin-cpp v0.10.0, ArduinoJson, micro-flac/micro-opus, IXWebSocket,
+# noise-c) при configure — сеть в чруте нужна. pkgrel ≥ 100 — наша сборка.
+# БЕЗ mDNS (avahi не ставится): колонка слушает 8928 и ждёт MA — адрес
+# колонки вписывается вручную в настройках Sendspin-провайдера MA.
+pkgname=sendspin-cli
+pkgver=1.0.1
+pkgrel=100
+pkgdesc="Headless Sendspin multi-room audio player"
+url="https://github.com/Sendspin/sendspin-cpp-cli"
+arch="aarch64"
+license="Apache-2.0"
+makedepends="cmake samurai alsa-lib-dev openssl-dev zlib-dev pulseaudio-dev git"
+depends="pulseaudio alsa-lib openssl zlib"
+options="!check"
+source="https://github.com/Sendspin/sendspin-cpp-cli/archive/refs/tags/v$pkgver/sendspin-cpp-cli-$pkgver.tar.gz
+	sendspin-cli.conf
+	sendspin-cli.initd"
+# тарболл распаковывается в sendspin-cpp-cli-$pkgver, а не $pkgname-$pkgver
+builddir="$srcdir"/sendspin-cpp-cli-$pkgver
+
+build() {
+	cmake -B build -G Ninja \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DSENDSPIN_CLI_BUILD_TESTS=OFF \
+		-DSENDSPIN_CLI_WITH_TUI=OFF \
+		-DSENDSPIN_CLI_WITH_PORTAUDIO=OFF \
+		-DSENDSPIN_CLI_WITH_MDNS=OFF
+	cmake --build build
+}
+
+package() {
+	DESTDIR="$pkgdir" cmake --install build
+	# install-правила FetchContent-зависимостей тянут лишнее: заголовки
+	# ArduinoJson, cmake-конфиги, systemd-юниты/sysusers, doc — мёртвый груз
+	# на колонке. Оставляем бинарь + наш конфиг + init-скрипт.
+	rm -rf "$pkgdir"/usr/include "$pkgdir"/usr/lib/systemd \
+		"$pkgdir"/usr/lib/sysusers.d "$pkgdir"/usr/share
+	install -Dm644 "$srcdir"/sendspin-cli.conf "$pkgdir"/etc/sendspin-cli.conf
+	install -Dm755 "$srcdir"/sendspin-cli.initd "$pkgdir"/etc/init.d/sendspin-cli
+}
+
+sha512sums="
+	b3a0274c8b82a6acd2ac1c5cef357c3b0a8d707fcf98248c2e1bdba80373a2bf293dd41f5d2fa7b93f10fa4e44aca547be754b723492986606907c55ad66f777  sendspin-cpp-cli-1.0.1.tar.gz
+	08f1b9f882e91d744013845252e132afeabf80c5181160afda4b8a840b8f9f7bf2959243725ca3c27067b152ad9a5203d0607d7910a5af2235d2f3f83b30a080  sendspin-cli.conf
+	dde0a40435de3d8854d63cd5d7e8c44af7446930b5c32ae6be4adf6ff10c48fff245dd06acb59fe9a310d68fd4b3d2fcef01a73be1736ced1efe3fbc7c3dc7df  sendspin-cli.initd
+"

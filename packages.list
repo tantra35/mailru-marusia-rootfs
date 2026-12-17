@@ -79,3 +79,4 @@ upmpdcli
 mpd
 fftw-single-libs
 libstdc++
+sendspin-cli
